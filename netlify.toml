@@ -1,0 +1,14 @@
+# Netlify configuration
+[build]
+  publish = "."
+  command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Make pretty URLs for our serverless success handler (confirm.js returns HTML)
+[[redirects]]
+  from = "/confirm"
+  to = "/.netlify/functions/confirm"
+  status = 200

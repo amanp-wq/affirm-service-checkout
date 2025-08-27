@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Book a Service – Pay with Affirm</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 24px; background:#f7f7fb; }
+    .card { max-width: 720px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.05); }
+    h1 { margin-top:0; }
+    label { display:block; margin: 12px 0 6px; font-weight: 600; }
+    input, textarea, select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #d9d9e3; font-size: 16px; box-sizing: border-box;}
+    button { margin-top: 16px; padding: 14px 18px; border: 0; border-radius: 12px; font-size: 16px; cursor: pointer; }
+    .btn-primary { background: #000; color: #fff; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .muted { color: #666; font-size: 14px; }
+    .notice { background:#f0f7ff; border:1px solid #cfe3ff; padding:10px 12px; border-radius:10px; margin: 10px 0; font-size: 14px;}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Pay for Your Service with Affirm</h1>
+    <p class="muted">This demo page creates an Affirm checkout for a service (there is no cart). Enter an amount and your details, then you'll be redirected to Affirm.</p>
+    <div class="notice">Amounts must be entered in <strong>USD</strong>. In the sandbox, use a valid US phone number and test PIN shown by Affirm.</div>
+    <form id="serviceForm">
+      <label>Service name</label>
+      <input name="service_name" placeholder="e.g. Premium Cleaning Package" required />
+      
+      <div class="row">
+        <div>
+          <label>Price (USD)</label>
+          <input name="price" type="number" min="1" step="0.01" placeholder="199.00" required />
+        </div>
+        <div>
+          <label>Order ID (optional)</label>
+          <input name="order_id" placeholder="e.g. INV-1001" />
+        </div>
+      </div>
+      
+      <label>Your full name</label>
+      <input name="full_name" placeholder="Jane Smith" required />
+      
+      <label>Email</label>
+      <input name="email" type="email" placeholder="[email protected]" required />
+      
+      <label>Phone (digits only)</label>
+      <input name="phone" type="tel" placeholder="4155551212" required />
+      
+      <label>Billing address line 1</label>
+      <input name="line1" placeholder="123 Main St" required />
+      <div class="row">
+        <div>
+          <label>City</label>
+          <input name="city" placeholder="San Francisco" required />
+        </div>
+        <div>
+          <label>State (2-letter)</label>
+          <input name="state" maxlength="2" placeholder="CA" required />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>ZIP</label>
+          <input name="zipcode" placeholder="94107" required />
+        </div>
+        <div>
+          <label>Country (2-letter)</label>
+          <input name="country" maxlength="2" value="US" required />
+        </div>
+      </div>
+      
+      <button class="btn-primary" type="submit">Pay with Affirm</button>
+    </form>
+    <p id="status" class="muted"></p>
+  </div>
+  <script>
+    async function toCents(amount) {
+      return Math.round(parseFloat(amount) * 100);
+    }
+    const form = document.getElementById('serviceForm');
+    const status = document.getElementById('status');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = 'Creating Affirm checkout...';
+      const data = Object.fromEntries(new FormData(form).entries());
+      // Build payload expected by our Netlify function
+      const body = {
+        service_name: data.service_name,
+        amount_usd: parseFloat(data.price),
+        order_id: data.order_id || null,
+        customer: {
+          full_name: data.full_name,
+          email: data.email,
+          phone: data.phone
+        },
+        billing_address: {
+          line1: data.line1,
+          city: data.city,
+          state: data.state,
+          zipcode: data.zipcode,
+          country: data.country
+        }
+      };
+      try {
+        const res = await fetch('/.netlify/functions/create-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to create checkout');
+        // Redirect customer to Affirm
+        window.location.href = json.checkout_url;
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
